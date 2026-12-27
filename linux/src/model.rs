@@ -107,7 +107,8 @@ impl Simulation {
                 elapsed_s = 0.0;
             }
             let speed_mps = telemetry.speed_mps.abs();
-            if speed_mps >= 0.1 {
+            // A non-finite distance would be saved as null, and that file would not load.
+            if speed_mps.is_finite() && speed_mps >= 0.1 {
                 distance_delta = speed_mps * elapsed_s;
             }
         }
