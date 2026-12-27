@@ -314,6 +314,33 @@ fn test_fuel_percentage_is_saved_without_changing_distance() {
 }
 
 #[test]
+fn non_finite_telemetry_speed_never_reaches_the_save_file() {
+    let path = std::env::temp_dir().join(format!(
+        "ball-horizon-non-finite-{}.json",
+        std::process::id()
+    ));
+    let mut simulation = Simulation::default();
+    simulation.update_with_vehicle(&telemetry(1_000, 0.0, 0.0), 60.0, 2020);
+    simulation.update_with_vehicle(&telemetry(2_000, 0.0, 0.0), 60.0, 2020);
+
+    // A repeated timestamp makes the elapsed time zero, so infinity would turn into NaN.
+    for (timestamp_ms, speed_mps) in [
+        (3_000, f32::INFINITY),
+        (3_000, f32::NEG_INFINITY),
+        (4_000, f32::NAN),
+    ] {
+        let mut sample = telemetry(timestamp_ms, 0.0, 0.0);
+        sample.speed_mps = speed_mps;
+        simulation.update_with_vehicle(&sample, 60.0, 2020);
+        simulation.save(&path).expect("save state");
+        let loaded = Simulation::load(&path).expect("saved state loads");
+        let life = loaded.current(42).expect("car state");
+        assert_eq!((life.odometer_m, life.trip_m), (30.0, 30.0), "{speed_mps}");
+    }
+    std::fs::remove_file(path).expect("remove test state");
+}
+
+#[test]
 fn only_a_missing_state_file_loads_as_empty() {
     let missing = std::env::temp_dir().join(format!(
         "ball-horizon-missing-state-{}.json",
