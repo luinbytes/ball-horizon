@@ -225,7 +225,7 @@ fn trip_odometer_survives_a_save_and_load() {
     simulation.update(&telemetry(2_000, 100.0, 0.0));
     simulation.save(&path).expect("save state");
 
-    let loaded = Simulation::load(&path);
+    let loaded = Simulation::load(&path).expect("load state");
     std::fs::remove_file(path).expect("remove test state");
 
     assert_eq!(loaded.current(42).expect("car state").trip_m, 30.0);
@@ -253,7 +253,7 @@ fn every_car_restores_its_complete_life_state() {
     let car_99 = simulation.current(99).expect("second car state");
 
     simulation.save(&path).expect("save all vehicle state");
-    let loaded = Simulation::load(&path);
+    let loaded = Simulation::load(&path).expect("load state");
     std::fs::remove_file(path).expect("remove test state");
 
     assert!(car_42.average_mpg.is_some());
@@ -304,13 +304,26 @@ fn test_fuel_percentage_is_saved_without_changing_distance() {
     let changed = simulation
         .set_fuel_percent_and_save(&path, 42, 0.25)
         .expect("save test fuel");
-    let loaded = Simulation::load(&path);
+    let loaded = Simulation::load(&path).expect("load state");
     std::fs::remove_file(path).expect("remove test state");
 
     assert_eq!(changed.fuel_liters, 15.0);
     assert_eq!(changed.odometer_m, before.odometer_m);
     assert_eq!(changed.trip_m, before.trip_m);
     assert_eq!(loaded.current(42).expect("car state").fuel_liters, 15.0);
+}
+
+#[test]
+fn only_a_missing_state_file_loads_as_empty() {
+    let missing = std::env::temp_dir().join(format!(
+        "ball-horizon-missing-state-{}.json",
+        std::process::id()
+    ));
+
+    let loaded = Simulation::load(&missing).expect("missing file is a fresh install");
+
+    assert_eq!(loaded.current(42), None);
+    assert!(Simulation::load(&std::env::temp_dir()).is_err());
 }
 
 #[test]
@@ -324,7 +337,7 @@ fn legacy_economy_history_is_discarded_before_a_new_sample() {
         r#"{"vehicles":{"42":{"fuel_liters":50.0,"tank_liters":60.0,"odometer_m":10000.0,"trip_m":1000.0,"fuel_used_liters":20.0,"is_electric":false,"oil_since_service_m":0.0,"is_usage_paused":false}}}"#,
     )
     .expect("write legacy state");
-    let mut simulation = Simulation::load(&path);
+    let mut simulation = Simulation::load(&path).expect("load state");
     std::fs::remove_file(path).expect("remove legacy state");
 
     let life = simulation.update_with_vehicle(&telemetry(1_000, 0.0, 80_000.0), 60.0, 2020);

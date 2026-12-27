@@ -114,7 +114,9 @@ pub fn run(port: u16) -> Result<(), Box<dyn std::error::Error>> {
     let state_path = state_path();
     let locations = Arc::new(Locations::bundled());
     let cars = Arc::new(CarDatabase::bundled());
-    let simulation = Arc::new(RwLock::new(Simulation::load(&state_path)));
+    let simulation = Simulation::load(&state_path)
+        .map_err(|error| format!("could not load {}: {error}", state_path.display()))?;
+    let simulation = Arc::new(RwLock::new(simulation));
     spawn_receiver(
         port,
         Arc::clone(&latest),
