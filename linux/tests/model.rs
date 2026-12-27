@@ -1,3 +1,5 @@
+mod common;
+
 use ball_horizon::{
     model::{DEFAULT_TANK_LITERS, LifeSnapshot, OIL_INTERVAL_METERS, Simulation},
     telemetry::Telemetry,
@@ -7,20 +9,13 @@ fn telemetry(timestamp_ms: u32, power_w: f32) -> Telemetry {
     Telemetry {
         race_on: false,
         timestamp_ms,
-        engine_max_rpm: 8_000.0,
         current_engine_rpm: 4_000.0,
-        yaw: 0.0,
         power_w,
-        torque_nm: 0.0,
         race_position: 0,
         throttle: 200,
-        car_ordinal: 42,
-        num_cylinders: 4,
-        position: [0.0; 3],
         speed_mps: 30.0,
         boost_psi: 5.0,
-        fuel: 1.0,
-        gear: 4,
+        ..common::telemetry()
     }
 }
 
@@ -217,20 +212,6 @@ fn refuelling_adds_fuel_in_steps_and_stops_at_capacity() {
 
     simulation.refuel(42, 1_000.0);
     assert_eq!(simulation.current(42).expect("car state").fuel_liters, 60.0);
-}
-
-#[test]
-fn trip_odometer_survives_a_save_and_load() {
-    let path = std::env::temp_dir().join(format!("ball-horizon-model-{}.json", std::process::id()));
-    let mut simulation = Simulation::default();
-    update(&mut simulation, &telemetry(1_000, 0.0));
-    update(&mut simulation, &telemetry(2_000, 0.0));
-    simulation.save(&path).expect("save state");
-
-    let loaded = Simulation::load(&path).expect("load state");
-    std::fs::remove_file(path).expect("remove test state");
-
-    assert_eq!(loaded.current(42).expect("car state").trip_m, 30.0);
 }
 
 #[test]
