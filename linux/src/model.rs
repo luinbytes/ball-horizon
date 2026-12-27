@@ -79,18 +79,6 @@ pub struct Simulation {
 }
 
 impl Simulation {
-    pub fn update(&mut self, telemetry: &Telemetry) -> LifeSnapshot {
-        self.update_with_capacity(telemetry, DEFAULT_TANK_LITERS)
-    }
-
-    pub fn update_with_capacity(
-        &mut self,
-        telemetry: &Telemetry,
-        tank_capacity_liters: f32,
-    ) -> LifeSnapshot {
-        self.update_with_vehicle(telemetry, tank_capacity_liters, 2020)
-    }
-
     pub fn update_with_vehicle(
         &mut self,
         telemetry: &Telemetry,

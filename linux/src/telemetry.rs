@@ -5,7 +5,6 @@ pub struct Telemetry {
     pub race_on: bool,
     pub timestamp_ms: u32,
     pub engine_max_rpm: f32,
-    pub engine_idle_rpm: f32,
     pub current_engine_rpm: f32,
     pub yaw: f32,
     pub power_w: f32,
@@ -18,7 +17,6 @@ pub struct Telemetry {
     pub speed_mps: f32,
     pub boost_psi: f32,
     pub fuel: f32,
-    pub distance_m: f32,
     pub gear: u8,
 }
 
@@ -38,7 +36,6 @@ pub fn parse(packet: &[u8]) -> Result<Telemetry, ParseError> {
         race_on: i32_at(packet, 0) == 1,
         timestamp_ms: u32_at(packet, 4),
         engine_max_rpm: f32_at(packet, 8),
-        engine_idle_rpm: f32_at(packet, 12),
         current_engine_rpm: f32_at(packet, 16),
         yaw: f32_at(packet, 56),
         power_w: f32_at(packet, 260),
@@ -55,7 +52,6 @@ pub fn parse(packet: &[u8]) -> Result<Telemetry, ParseError> {
         speed_mps: f32_at(packet, 256),
         boost_psi: f32_at(packet, 284),
         fuel: f32_at(packet, 288),
-        distance_m: f32_at(packet, 292),
         gear: packet[319],
     })
 }

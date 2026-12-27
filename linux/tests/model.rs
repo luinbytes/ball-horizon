@@ -1,14 +1,13 @@
 use ball_horizon::{
-    model::{DEFAULT_TANK_LITERS, OIL_INTERVAL_METERS, Simulation},
+    model::{DEFAULT_TANK_LITERS, LifeSnapshot, OIL_INTERVAL_METERS, Simulation},
     telemetry::Telemetry,
 };
 
-fn telemetry(timestamp_ms: u32, distance_m: f32, power_w: f32) -> Telemetry {
+fn telemetry(timestamp_ms: u32, power_w: f32) -> Telemetry {
     Telemetry {
         race_on: false,
         timestamp_ms,
         engine_max_rpm: 8_000.0,
-        engine_idle_rpm: 900.0,
         current_engine_rpm: 4_000.0,
         yaw: 0.0,
         power_w,
@@ -21,16 +20,19 @@ fn telemetry(timestamp_ms: u32, distance_m: f32, power_w: f32) -> Telemetry {
         speed_mps: 30.0,
         boost_psi: 5.0,
         fuel: 1.0,
-        distance_m,
         gear: 4,
     }
+}
+
+fn update(simulation: &mut Simulation, telemetry: &Telemetry) -> LifeSnapshot {
+    simulation.update_with_vehicle(telemetry, DEFAULT_TANK_LITERS, 2020)
 }
 
 #[test]
 fn driving_consumes_fuel_and_advances_per_car_maintenance() {
     let mut simulation = Simulation::default();
-    simulation.update(&telemetry(1_000, 100.0, 80_000.0));
-    let life = simulation.update(&telemetry(2_000, 130.0, 80_000.0));
+    update(&mut simulation, &telemetry(1_000, 80_000.0));
+    let life = update(&mut simulation, &telemetry(2_000, 80_000.0));
 
     assert!(life.fuel_liters < DEFAULT_TANK_LITERS);
     assert_eq!(life.odometer_m, 30.0);
@@ -40,12 +42,12 @@ fn driving_consumes_fuel_and_advances_per_car_maintenance() {
 #[test]
 fn rpm_above_half_redline_smoothly_increases_fuel_burn() {
     let burn_at_rpm = |rpm| {
-        let mut sample = telemetry(1_000, 0.0, 80_000.0);
+        let mut sample = telemetry(1_000, 80_000.0);
         sample.current_engine_rpm = rpm;
         let mut simulation = Simulation::default();
-        simulation.update(&sample);
+        update(&mut simulation, &sample);
         sample.timestamp_ms = 2_000;
-        DEFAULT_TANK_LITERS - simulation.update(&sample).fuel_liters
+        DEFAULT_TANK_LITERS - update(&mut simulation, &sample).fuel_liters
     };
 
     let quarter_redline_burn = burn_at_rpm(2_000.0);
@@ -65,14 +67,14 @@ fn rpm_above_half_redline_smoothly_increases_fuel_burn() {
 #[test]
 fn power_torque_and_throttle_increase_fuel_burn() {
     let burn = |power_w, torque_nm, throttle| {
-        let mut sample = telemetry(1_000, 0.0, power_w);
+        let mut sample = telemetry(1_000, power_w);
         sample.current_engine_rpm = 6_000.0;
         sample.torque_nm = torque_nm;
         sample.throttle = throttle;
         let mut simulation = Simulation::default();
-        simulation.update(&sample);
+        update(&mut simulation, &sample);
         sample.timestamp_ms = 2_000;
-        DEFAULT_TANK_LITERS - simulation.update(&sample).fuel_liters
+        DEFAULT_TANK_LITERS - update(&mut simulation, &sample).fuel_liters
     };
 
     assert!(burn(300_000.0, 0.0, 255) > burn(80_000.0, 0.0, 255) * 3.0);
@@ -84,7 +86,7 @@ fn power_torque_and_throttle_increase_fuel_burn() {
 fn economy_uses_distance_and_measured_fuel_burn() {
     let mut simulation = Simulation::default();
     for second in 1..=60 {
-        simulation.update_with_vehicle(&telemetry(second * 1_000, 0.0, 80_000.0), 60.0, 2020);
+        simulation.update_with_vehicle(&telemetry(second * 1_000, 80_000.0), 60.0, 2020);
     }
 
     let life = simulation.current(42).expect("car state");
@@ -100,7 +102,7 @@ fn economy_uses_distance_and_measured_fuel_burn() {
 fn economy_readout_responds_to_recent_driving() {
     let mut simulation = Simulation::default();
     for second in 1..=50 {
-        let mut sample = telemetry(second * 1_000, 0.0, 35_000.0);
+        let mut sample = telemetry(second * 1_000, 35_000.0);
         sample.current_engine_rpm = 2_000.0;
         sample.throttle = 80;
         simulation.update_with_vehicle(&sample, 60.0, 2020);
@@ -111,7 +113,7 @@ fn economy_readout_responds_to_recent_driving() {
         .expect("eco economy");
 
     for second in 51..=100 {
-        let mut sample = telemetry(second * 1_000, 0.0, 300_000.0);
+        let mut sample = telemetry(second * 1_000, 300_000.0);
         sample.current_engine_rpm = 7_600.0;
         sample.throttle = 255;
         sample.torque_nm = 500.0;
@@ -130,7 +132,7 @@ fn vehicle_profiles_produce_different_economy() {
     let economy_for = |num_cylinders| {
         let mut simulation = Simulation::default();
         for second in 1..=50 {
-            let mut sample = telemetry(second * 1_000, 0.0, 100_000.0);
+            let mut sample = telemetry(second * 1_000, 100_000.0);
             sample.num_cylinders = num_cylinders;
             sample.throttle = 180;
             simulation.update_with_vehicle(&sample, 60.0, 2020);
@@ -152,8 +154,8 @@ fn vehicle_profiles_produce_different_economy() {
 #[test]
 fn odometer_uses_speed_when_forza_distance_is_stuck() {
     let mut simulation = Simulation::default();
-    simulation.update(&telemetry(1_000, 0.0, 0.0));
-    let life = simulation.update(&telemetry(2_000, 0.0, 0.0));
+    update(&mut simulation, &telemetry(1_000, 0.0));
+    let life = update(&mut simulation, &telemetry(2_000, 0.0));
 
     assert_eq!(life.odometer_m, 30.0);
     assert_eq!(life.trip_m, 30.0);
@@ -162,12 +164,12 @@ fn odometer_uses_speed_when_forza_distance_is_stuck() {
 #[test]
 fn each_car_keeps_independent_life_state() {
     let mut simulation = Simulation::default();
-    simulation.update(&telemetry(1_000, 0.0, 100_000.0));
-    let car_42 = simulation.update(&telemetry(2_000, 100.0, 100_000.0));
+    update(&mut simulation, &telemetry(1_000, 100_000.0));
+    let car_42 = update(&mut simulation, &telemetry(2_000, 100_000.0));
 
-    let mut other = telemetry(3_000, 500.0, 0.0);
+    let mut other = telemetry(3_000, 0.0);
     other.car_ordinal = 99;
-    let car_99 = simulation.update(&other);
+    let car_99 = update(&mut simulation, &other);
 
     assert!(car_42.fuel_liters < car_99.fuel_liters);
     assert_eq!(car_99.odometer_m, 0.0);
@@ -176,9 +178,9 @@ fn each_car_keeps_independent_life_state() {
 #[test]
 fn paused_usage_stops_fuel_consumption_but_keeps_distance() {
     let mut simulation = Simulation::default();
-    simulation.update(&telemetry(1_000, 0.0, 100_000.0));
+    update(&mut simulation, &telemetry(1_000, 100_000.0));
     assert!(simulation.toggle_usage(42));
-    let life = simulation.update(&telemetry(2_000, 100.0, 100_000.0));
+    let life = update(&mut simulation, &telemetry(2_000, 100_000.0));
 
     assert_eq!(life.fuel_liters, DEFAULT_TANK_LITERS);
     assert_eq!(life.trip_m, 30.0);
@@ -188,26 +190,26 @@ fn paused_usage_stops_fuel_consumption_but_keeps_distance() {
 #[test]
 fn vehicle_capacity_controls_fuel_percentage_and_refill() {
     let mut simulation = Simulation::default();
-    let life = simulation.update_with_capacity(&telemetry(1_000, 0.0, 0.0), 130.0);
+    let life = simulation.update_with_vehicle(&telemetry(1_000, 0.0), 130.0, 2020);
     assert_eq!(life.fuel_liters, 130.0);
     assert_eq!(life.fuel_percent, 1.0);
 
     simulation.refuel(42, 20.0);
-    let mut stopped = telemetry(2_000, 0.0, 0.0);
+    let mut stopped = telemetry(2_000, 0.0);
     stopped.current_engine_rpm = 0.0;
-    let life = simulation.update_with_capacity(&stopped, 130.0);
+    let life = simulation.update_with_vehicle(&stopped, 130.0, 2020);
     assert_eq!(life.fuel_liters, 130.0);
 }
 
 #[test]
 fn refuelling_adds_fuel_in_steps_and_stops_at_capacity() {
     let mut simulation = Simulation::default();
-    simulation.update_with_capacity(&telemetry(1_000, 0.0, 0.0), 60.0);
+    simulation.update_with_vehicle(&telemetry(1_000, 0.0), 60.0, 2020);
     simulation.refuel(42, 0.75);
     assert_eq!(simulation.current(42).expect("car state").fuel_liters, 60.0);
 
-    let consuming = telemetry(2_000, 0.0, 100_000_000.0);
-    simulation.update_with_capacity(&consuming, 60.0);
+    let consuming = telemetry(2_000, 100_000_000.0);
+    simulation.update_with_vehicle(&consuming, 60.0, 2020);
     let before = simulation.current(42).expect("car state").fuel_liters;
     simulation.refuel(42, 0.75);
     let after = simulation.current(42).expect("car state").fuel_liters;
@@ -221,8 +223,8 @@ fn refuelling_adds_fuel_in_steps_and_stops_at_capacity() {
 fn trip_odometer_survives_a_save_and_load() {
     let path = std::env::temp_dir().join(format!("ball-horizon-model-{}.json", std::process::id()));
     let mut simulation = Simulation::default();
-    simulation.update(&telemetry(1_000, 0.0, 0.0));
-    simulation.update(&telemetry(2_000, 100.0, 0.0));
+    update(&mut simulation, &telemetry(1_000, 0.0));
+    update(&mut simulation, &telemetry(2_000, 0.0));
     simulation.save(&path).expect("save state");
 
     let loaded = Simulation::load(&path).expect("load state");
@@ -239,12 +241,12 @@ fn every_car_restores_its_complete_life_state() {
     ));
     let mut simulation = Simulation::default();
 
-    simulation.update_with_vehicle(&telemetry(1_000, 0.0, 80_000.0), 60.0, 2020);
-    simulation.update_with_vehicle(&telemetry(2_000, 0.0, 80_000.0), 60.0, 2020);
+    simulation.update_with_vehicle(&telemetry(1_000, 80_000.0), 60.0, 2020);
+    simulation.update_with_vehicle(&telemetry(2_000, 80_000.0), 60.0, 2020);
     simulation.set_odometer(42, 17_200.0);
     let car_42 = simulation.current(42).expect("first car state");
 
-    let mut other = telemetry(3_000, 0.0, 120_000.0);
+    let mut other = telemetry(3_000, 120_000.0);
     other.car_ordinal = 99;
     other.num_cylinders = 8;
     simulation.update_with_vehicle(&other, 75.0, 2018);
@@ -265,8 +267,8 @@ fn every_car_restores_its_complete_life_state() {
 #[test]
 fn manual_odometer_sync_preserves_the_trip() {
     let mut simulation = Simulation::default();
-    simulation.update(&telemetry(1_000, 0.0, 0.0));
-    simulation.update(&telemetry(2_000, 0.0, 0.0));
+    update(&mut simulation, &telemetry(1_000, 0.0));
+    update(&mut simulation, &telemetry(2_000, 0.0));
     simulation.set_odometer(42, 17_200.0);
 
     let life = simulation.current(42).expect("car state");
@@ -281,8 +283,8 @@ fn failed_odometer_save_rolls_back_the_value() {
     std::fs::write(&blocker, b"not a directory").expect("create save blocker");
     let path = blocker.join("vehicles.json");
     let mut simulation = Simulation::default();
-    simulation.update(&telemetry(1_000, 0.0, 0.0));
-    simulation.update(&telemetry(2_000, 0.0, 0.0));
+    update(&mut simulation, &telemetry(1_000, 0.0));
+    update(&mut simulation, &telemetry(2_000, 0.0));
 
     assert!(
         simulation
@@ -297,8 +299,8 @@ fn failed_odometer_save_rolls_back_the_value() {
 fn test_fuel_percentage_is_saved_without_changing_distance() {
     let path = std::env::temp_dir().join(format!("ball-horizon-fuel-{}.json", std::process::id()));
     let mut simulation = Simulation::default();
-    simulation.update_with_capacity(&telemetry(1_000, 0.0, 0.0), 60.0);
-    simulation.update_with_capacity(&telemetry(2_000, 0.0, 0.0), 60.0);
+    simulation.update_with_vehicle(&telemetry(1_000, 0.0), 60.0, 2020);
+    simulation.update_with_vehicle(&telemetry(2_000, 0.0), 60.0, 2020);
     let before = simulation.current(42).expect("car state");
 
     let changed = simulation
@@ -320,8 +322,8 @@ fn non_finite_telemetry_speed_never_reaches_the_save_file() {
         std::process::id()
     ));
     let mut simulation = Simulation::default();
-    simulation.update_with_vehicle(&telemetry(1_000, 0.0, 0.0), 60.0, 2020);
-    simulation.update_with_vehicle(&telemetry(2_000, 0.0, 0.0), 60.0, 2020);
+    simulation.update_with_vehicle(&telemetry(1_000, 0.0), 60.0, 2020);
+    simulation.update_with_vehicle(&telemetry(2_000, 0.0), 60.0, 2020);
 
     // A repeated timestamp makes the elapsed time zero, so infinity would turn into NaN.
     for (timestamp_ms, speed_mps) in [
@@ -329,7 +331,7 @@ fn non_finite_telemetry_speed_never_reaches_the_save_file() {
         (3_000, f32::NEG_INFINITY),
         (4_000, f32::NAN),
     ] {
-        let mut sample = telemetry(timestamp_ms, 0.0, 0.0);
+        let mut sample = telemetry(timestamp_ms, 0.0);
         sample.speed_mps = speed_mps;
         simulation.update_with_vehicle(&sample, 60.0, 2020);
         simulation.save(&path).expect("save state");
@@ -367,7 +369,7 @@ fn legacy_economy_history_is_discarded_before_a_new_sample() {
     let mut simulation = Simulation::load(&path).expect("load state");
     std::fs::remove_file(path).expect("remove legacy state");
 
-    let life = simulation.update_with_vehicle(&telemetry(1_000, 0.0, 80_000.0), 60.0, 2020);
+    let life = simulation.update_with_vehicle(&telemetry(1_000, 80_000.0), 60.0, 2020);
 
     assert_eq!(life.average_mpg, None);
     assert_eq!(life.average_km_per_liter, None);

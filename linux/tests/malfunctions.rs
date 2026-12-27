@@ -23,7 +23,6 @@ fn telemetry(race_position: u8) -> Telemetry {
         race_on: true,
         timestamp_ms: 1_000,
         engine_max_rpm: 8_000.0,
-        engine_idle_rpm: 900.0,
         current_engine_rpm: 6_000.0,
         yaw: 0.0,
         power_w: 80_000.0,
@@ -36,7 +35,6 @@ fn telemetry(race_position: u8) -> Telemetry {
         speed_mps: 20.0,
         boost_psi: 5.0,
         fuel: 0.0,
-        distance_m: 0.0,
         gear: 4,
     }
 }

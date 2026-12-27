@@ -63,7 +63,6 @@ struct Latest {
     refueling: bool,
     received_at: Option<Instant>,
     packets: u64,
-    rejected: u64,
 }
 
 struct BoostGaugeState {
@@ -626,7 +625,6 @@ fn load_texture(context: &egui::Context, name: &str, bytes: &[u8]) -> egui::Text
 struct MenuRow {
     icon: &'static str,
     text: String,
-    enabled: bool,
 }
 
 fn main_menu_rows(usage_paused: bool, hud_mode: HudMode) -> Vec<MenuRow> {
@@ -634,12 +632,10 @@ fn main_menu_rows(usage_paused: bool, hud_mode: HudMode) -> Vec<MenuRow> {
         MenuRow {
             icon: "🌐",
             text: "Set mini nav".to_owned(),
-            enabled: true,
         },
         MenuRow {
             icon: "🚗",
             text: "Vehicle info card".to_owned(),
-            enabled: true,
         },
         MenuRow {
             icon: if usage_paused { "▶" } else { "⏸" },
@@ -649,37 +645,30 @@ fn main_menu_rows(usage_paused: bool, hud_mode: HudMode) -> Vec<MenuRow> {
                 "Pause fuel usage for this car"
             }
             .to_owned(),
-            enabled: true,
         },
         MenuRow {
             icon: "KM",
             text: "Set odometer".to_owned(),
-            enabled: true,
         },
         MenuRow {
             icon: "%",
             text: "Set fuel level (testing)".to_owned(),
-            enabled: true,
         },
         MenuRow {
             icon: "⟳",
             text: "Reset driving session".to_owned(),
-            enabled: true,
         },
         MenuRow {
             icon: "HUD",
             text: format!("HUD mode: {}", hud_mode_label(hud_mode)),
-            enabled: true,
         },
         MenuRow {
             icon: "❌",
             text: "Close menu".to_owned(),
-            enabled: true,
         },
         MenuRow {
             icon: "↻",
             text: "Reload overlay".to_owned(),
-            enabled: true,
         },
     ]
 }
@@ -697,22 +686,18 @@ fn navigation_menu_rows() -> Vec<MenuRow> {
         MenuRow {
             icon: "⛽",
             text: "Closest gas station".to_owned(),
-            enabled: true,
         },
         MenuRow {
             icon: "🔧",
             text: "Closest workshop".to_owned(),
-            enabled: true,
         },
         MenuRow {
             icon: "📴",
             text: "End navigation".to_owned(),
-            enabled: true,
         },
         MenuRow {
             icon: "↩",
             text: "Back".to_owned(),
-            enabled: true,
         },
     ]
 }
@@ -773,10 +758,8 @@ fn render_menu(
                 );
                 let color = if is_selected {
                     egui::Color32::BLACK
-                } else if row.enabled {
-                    egui::Color32::WHITE
                 } else {
-                    egui::Color32::from_white_alpha(102)
+                    egui::Color32::WHITE
                 };
                 painter.text(
                     row_rect.left_center() + egui::vec2(22.5 * scale, 0.0),
@@ -1669,8 +1652,8 @@ fn spawn_receiver(
         let mut packet = [0_u8; PACKET_SIZE + 1];
         loop {
             match socket.recv(&mut packet) {
-                Ok(size) => match parse(&packet[..size]) {
-                    Ok(telemetry) => {
+                Ok(size) => {
+                    if let Ok(telemetry) = parse(&packet[..size]) {
                         if !input_proxy_disabled
                             && input_proxy.is_none()
                             && last_input_proxy_attempt.elapsed() >= INPUT_PROXY_RETRY_INTERVAL
@@ -1763,8 +1746,7 @@ fn spawn_receiver(
                         state.received_at = Some(Instant::now());
                         state.packets += 1;
                     }
-                    Err(_) => latest.write().unwrap().rejected += 1,
-                },
+                }
                 Err(error) => {
                     eprintln!("UDP receive failed: {error}");
                     return;

@@ -18,7 +18,6 @@ fn parses_the_documented_fh6_packet_layout() {
     put_i32(&mut packet, 0, 1);
     put_u32(&mut packet, 4, 42_123);
     put_f32(&mut packet, 8, 8_500.0);
-    put_f32(&mut packet, 12, 900.0);
     put_f32(&mut packet, 16, 4_250.0);
     put_f32(&mut packet, 56, 1.25);
     put_i32(&mut packet, 212, 1337);
@@ -31,7 +30,6 @@ fn parses_the_documented_fh6_packet_layout() {
     put_f32(&mut packet, 264, 420.0);
     put_f32(&mut packet, 284, 8.25);
     put_f32(&mut packet, 288, 0.75);
-    put_f32(&mut packet, 292, 12_345.0);
     packet[314] = 3;
     packet[315] = 200;
     packet[319] = 4;
@@ -41,7 +39,6 @@ fn parses_the_documented_fh6_packet_layout() {
     assert!(parsed.race_on);
     assert_eq!(parsed.timestamp_ms, 42_123);
     assert_eq!(parsed.engine_max_rpm, 8_500.0);
-    assert_eq!(parsed.engine_idle_rpm, 900.0);
     assert_eq!(parsed.current_engine_rpm, 4_250.0);
     assert_eq!(parsed.yaw, 1.25);
     assert_eq!(parsed.power_w, 123_000.0);
@@ -54,7 +51,6 @@ fn parses_the_documented_fh6_packet_layout() {
     assert_eq!(parsed.speed_mps, 27.0);
     assert_eq!(parsed.boost_psi, 8.25);
     assert_eq!(parsed.fuel, 0.75);
-    assert_eq!(parsed.distance_m, 12_345.0);
     assert_eq!(parsed.gear, 4);
 }
 
