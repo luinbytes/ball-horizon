@@ -12,3 +12,4 @@ What's new. The first part of each section is for everyone; "Technical notes" is
 - `Simulation::load` returns an error for anything but a missing file, and the overlay exits on it before anything can save.
 - Linux overlay: Confirm only acts inside an open menu; Primary still opens it.
 - Synced the shared workflow files from luinbytes/workflow.
+- Removed unused telemetry fields, test-only wrappers and repeated test fixtures.
