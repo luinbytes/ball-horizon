@@ -79,18 +79,6 @@ pub struct Simulation {
 }
 
 impl Simulation {
-    pub fn update(&mut self, telemetry: &Telemetry) -> LifeSnapshot {
-        self.update_with_capacity(telemetry, DEFAULT_TANK_LITERS)
-    }
-
-    pub fn update_with_capacity(
-        &mut self,
-        telemetry: &Telemetry,
-        tank_capacity_liters: f32,
-    ) -> LifeSnapshot {
-        self.update_with_vehicle(telemetry, tank_capacity_liters, 2020)
-    }
-
     pub fn update_with_vehicle(
         &mut self,
         telemetry: &Telemetry,
@@ -107,7 +95,8 @@ impl Simulation {
                 elapsed_s = 0.0;
             }
             let speed_mps = telemetry.speed_mps.abs();
-            if speed_mps >= 0.1 {
+            // A non-finite distance would be saved as null, and that file would not load.
+            if speed_mps.is_finite() && speed_mps >= 0.1 {
                 distance_delta = speed_mps * elapsed_s;
             }
         }
@@ -253,11 +242,12 @@ impl Simulation {
             .map(|vehicle| snapshot(car_ordinal, vehicle))
     }
 
-    pub fn load(path: &Path) -> Self {
-        fs::read(path)
-            .ok()
-            .and_then(|bytes| serde_json::from_slice(&bytes).ok())
-            .unwrap_or_default()
+    pub fn load(path: &Path) -> io::Result<Self> {
+        match fs::read(path) {
+            Ok(bytes) => Ok(serde_json::from_slice(&bytes)?),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(Self::default()),
+            Err(error) => Err(error),
+        }
     }
 
     pub fn save(&self, path: &Path) -> io::Result<()> {

@@ -1,3 +1,5 @@
+mod common;
+
 use ball_horizon::{
     malfunctions::{FuelStarvation, StarvationAction},
     model::LifeSnapshot,
@@ -6,38 +8,21 @@ use ball_horizon::{
 
 fn life(fuel_liters: f32) -> LifeSnapshot {
     LifeSnapshot {
-        car_ordinal: 42,
-        fuel_liters,
-        fuel_percent: fuel_liters / 60.0,
-        odometer_m: 0.0,
-        trip_m: 0.0,
-        average_mpg: None,
-        average_km_per_liter: None,
         oil_remaining_m: 500_000.0,
-        is_usage_paused: false,
+        ..common::life(fuel_liters)
     }
 }
 
 fn telemetry(race_position: u8) -> Telemetry {
     Telemetry {
-        race_on: true,
-        timestamp_ms: 1_000,
-        engine_max_rpm: 8_000.0,
-        engine_idle_rpm: 900.0,
         current_engine_rpm: 6_000.0,
-        yaw: 0.0,
         power_w: 80_000.0,
         torque_nm: 250.0,
         race_position,
         throttle: 255,
-        car_ordinal: 42,
-        num_cylinders: 4,
-        position: [0.0; 3],
-        speed_mps: 20.0,
         boost_psi: 5.0,
         fuel: 0.0,
-        distance_m: 0.0,
-        gear: 4,
+        ..common::telemetry()
     }
 }
 
